@@ -1,0 +1,13 @@
+#!/usr/bin/env xdg-open
+
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OCronAudit
+Comment=Linux scheduled-task & persistence auditor (cron, at, systemd timers, rc, udev, ld.so.preload)
+Exec=OCronAudit
+Icon=/usr/share/icons/Owl.png
+Terminal=true
+Categories=OForensics;
+Keywords=OCronAudit;owlsec;security;forensics;cron;systemd;persistence;mitre;
+StartupNotify=true
