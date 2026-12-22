@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import stat
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 from .accounts import Accounts
 from .config import CONFIG
 from .fs_model import FS
+
+if _TYPE_CHECKING:
+    import re
 
 RULES: List[Dict[str, Any]] = []
 _RULE_INDEX: Dict[str, Dict[str, Any]] = {}

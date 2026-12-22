@@ -5,9 +5,13 @@ import re
 import shlex
 import stat
 from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 from .config import CONFIG
 from .fs_model import FS, mode_str
+
+if _TYPE_CHECKING:
+    from .accounts import Accounts
 
 DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 CRON_DEFAULT_PATH = "/usr/bin:/bin"
