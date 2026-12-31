@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+from .compare import show_diff
+from .compare import read_report
+from .compare import compare_reports
+from .accepted import apply_accepted
+from .accepted import load_accepted
+import io
+import contextlib
 import argparse
 import os
 import sys
@@ -31,7 +38,11 @@ _EPILOG = """examples:
   OCronAudit --list-rules
   OCronAudit --demo                           self-test on a synthetic tree
 
-exit codes: 0 ok · 1 error · 2 --fail-on threshold hit · 3 self-test missed detections
+  OCronAudit --scan -o report.html --accept accepted.json
+  OCronAudit --scan --baseline old.json       what is new, what was resolved
+  OCronAudit --compare old.json new.json
+
+exit codes: 0 ok · 1 error or nothing to audit · 2 --fail-on threshold hit · 3 self-test missed detections
 """
 
 def _emit(text: str, out: Optional[str]) -> int:
@@ -70,10 +81,14 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--min-severity", choices=SEVERITIES, help="hide findings below this level")
     parser.add_argument("--fail-on", choices=SEVERITIES[:-1] + ["info"], metavar="SEV",
                         help="exit 2 if any finding at/above SEV (critical|high|medium|low|info)")
-    parser.add_argument("--format", choices=list(EXPORTERS), help="output format (txt|md|json|csv|sarif)")
+    parser.add_argument("--format", choices=list(EXPORTERS), help="output format (txt|md|json|csv|sarif|html)")
     parser.add_argument("--json", action="store_true", help="shortcut for --format json")
     parser.add_argument("-o", "--output", help="write report to file")
     parser.add_argument("--recent-days", type=int, help="window for 'recently modified' rule (0=off)")
+    parser.add_argument("--accept", metavar="FILE", help="JSON list of accepted findings (see the README)")
+    parser.add_argument("--baseline", metavar="OLD.json",
+                        help="audit, then show what is new and what was resolved since a saved report")
+    parser.add_argument("--compare", nargs=2, metavar=("OLD.json", "NEW.json"), help="compare two saved reports")
     parser.add_argument("--no-homes", action="store_true", help="skip per-user home directories")
     parser.add_argument("--no-vendor", action="store_true", help="skip vendor unit dirs (/usr/lib/systemd)")
     parser.add_argument("--udev-vendor", action="store_true", help="include /usr/lib/udev/rules.d")
@@ -97,11 +112,25 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     if args.udev_vendor:
         CONFIG["include_udev_vendor"] = True
 
+    by_name = Path(args.output).suffix.lower().lstrip(".") if args.output else ""
+    fmt = "json" if args.json else (args.format or (by_name if by_name in EXPORTERS else ""))
+    if args.compare:
+        try:
+            diff = compare_reports(*(read_report(p) for p in args.compare))
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, fmt or "txt", args.output, args.fail_on or "none", _emit)
     if args.list_rules:
         print(list_rules_text())
         return 0
     if args.demo:
-        return run_demo(verbose=True)
+        if not args.output:
+            return run_demo(verbose=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run_demo(verbose=True)
+        return _emit(_strip_ansi(buf.getvalue()), args.output) or rc
     if args.explain:
         sched = parse_cron_schedule(args.explain)
         if not sched["ok"]:
@@ -121,7 +150,7 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
                                  ("rc", args.rc), ("udev", args.udev)) if flag]
     if args.scan or not modules:
         if not (args.scan or args.timeline or args.root or args.format or args.json or args.output
-                or args.fail_on or args.min_severity):
+                or args.accept or args.baseline or args.fail_on or args.min_severity):
             parser.print_help()
             return 0
         modules = list(MODULES)
@@ -134,13 +163,32 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     unknown = [d for d in disabled if d not in _RULE_INDEX]
     if unknown:
         print(f"[WARN] unknown rule id(s) ignored: {', '.join(unknown)}", file=sys.stderr)
+    accepted = []
+    if args.accept or CONFIG.get("accept_file"):
+        try:
+            accepted = load_accepted(args.accept or CONFIG["accept_file"])
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
     rep = run_audit(root, modules, _cli_progress, disabled)
     if rep.get("errors") and not rep.get("entries") and not os.path.isdir(rep["root"]):
         print(f"[ERROR] {rep['errors'][0]}", file=sys.stderr)
         return 1
 
+    if not rep["entries"]:
+        print(f"[ERROR] nothing to audit: no scheduled job or start-up entry under {root}", file=sys.stderr)
+        return 1
+    if accepted:
+        rep = apply_accepted(rep, accepted)
     min_sev = args.min_severity or CONFIG.get("min_severity", "info")
-    fmt = "json" if args.json else (args.format or "")
+    rep["min_severity"] = min_sev
+    if args.baseline:
+        try:
+            diff = compare_reports(read_report(args.baseline), rep)
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, fmt or "txt", args.output, args.fail_on or "none", _emit)
     rc = 0
     if fmt or args.output:
         fn, _ext = EXPORTERS[fmt or "txt"]

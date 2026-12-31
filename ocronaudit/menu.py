@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .interactive import module_compare
 import os
 import sys
 import time
@@ -22,6 +23,7 @@ _MENU_ITEMS = [
     ("10", C.BLUE,    "Rules",               "list detection rules"),
     ("11", C.BLUE,    "Target Root",         "live '/' or offline collection dir"),
     ("12", C.BLUE,    "Self-Test",           "synthetic malicious tree demo"),
+    ("C",  C.BLUE,    "Compare Reports",     "what is new, what was resolved"),
     ("S",  C.YELLOW,  "Settings",            "severity floor, recent window ..."),
     ("A",  C.YELLOW,  "About",               "version & coverage"),
     ("X",  C.RED,     "Exit",                ""),
@@ -40,6 +42,7 @@ _DISPATCH = {
     "10": module_rules,
     "11": module_root,
     "12": module_demo,
+    "C":  module_compare,
     "S":  module_settings,
     "A":  module_about,
 }
@@ -55,11 +58,7 @@ def main_menu() -> None:
             print(f"  {color('['+key+']', clr):<{14 if no_color() else 23}}{color(f'{label:<20}', C.WHITE)} {desc_s}")
         print()
         print(color("─" * min(terminal_width(), 70), C.CYAN))
-        try:
-            choice = input(color("[»] Select option: ", C.YELLOW)).strip().upper()
-        except EOFError:
-            print(color(f"\n  [✔] Goodbye! — {__website__}\n", C.GREEN))
-            sys.exit(0)
+        choice = input(color("[»] Select option: ", C.YELLOW)).strip().upper()
         if choice == "X":
             print(color(f"\n  [✔] Goodbye! — {__website__}\n", C.GREEN))
             sys.exit(0)

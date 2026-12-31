@@ -28,7 +28,7 @@ def build_demo_tree(base: str) -> None:
        "root:x:0:0:root:/root:/bin/bash\n"
        "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n"
        "www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\n"
-       "khaled:x:1000:1000:Khaled:/home/khaled:/bin/bash\n")
+       "alice:x:1000:1000:Alice:/home/alice:/bin/bash\n")
     # clean system crontab + clean periodic job
     _w(base, "/etc/crontab",
        "SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n\n"
@@ -48,9 +48,9 @@ def build_demo_tree(base: str) -> None:
     _w(base, "/usr/local/bin/backup.sh", "#!/bin/bash\ntar czf /var/backups/www.tgz /var/www\n", 0o777)
     _w(base, "/etc/cron.d/backup", "30 2 * * * root /usr/local/bin/backup.sh\n")
     # user crontab
-    _w(base, "/var/spool/cron/crontabs/khaled", "0 9 * * 1-5 /usr/bin/python3 /home/khaled/report.py\n", 0o600)
+    _w(base, "/var/spool/cron/crontabs/alice", "0 9 * * 1-5 /usr/bin/python3 /home/alice/report.py\n", 0o600)
     _w(base, "/usr/bin/python3", "#!/bin/sh\n", 0o755)
-    _w(base, "/home/khaled/report.py", "print('weekly report')\n", 0o644)
+    _w(base, "/home/alice/report.py", "print('weekly report')\n", 0o644)
     # suspicious systemd timer + service
     _w(base, "/etc/systemd/system/dbus-helper.timer",
        "[Unit]\nDescription=DBus helper\n\n[Timer]\nOnBootSec=1min\nOnUnitActiveSec=30s\n"
@@ -77,8 +77,8 @@ def build_demo_tree(base: str) -> None:
     # malformed unit — must not crash
     _w(base, "/etc/systemd/system/broken.service", "[Service\nExecStart\n=\x00garbage\\\n")
     # shell hook + preload + udev
-    _w(base, "/home/khaled/.bashrc",
-       "alias ll='ls -alF'\nalias sudo='/home/khaled/.local/.s/sudo-grab'\n")
+    _w(base, "/home/alice/.bashrc",
+       "alias ll='ls -alF'\nalias sudo='/home/alice/.local/.s/sudo-grab'\n")
     _w(base, "/etc/ld.so.preload", "/dev/shm/.libsys.so\n")
     _w(base, "/etc/udev/rules.d/99-usb.rules",
        'ACTION=="add", SUBSYSTEM=="usb", RUN+="/bin/sh -c \'/var/tmp/.u/agent &\'"\n')
@@ -98,14 +98,14 @@ DEMO_EXPECT: List[Tuple[str, str, str]] = [
     ("OCA-012", "/etc/systemd/system/dbus-helper.timer", "unsandboxed root timer"),
     ("OCA-014", "/etc/systemd/system/dbus-helper.timer", "masquerading unit name"),
     ("OCA-013", "/etc/systemd/system/dbus-helper.timer", "recently modified unit"),
-    ("OCA-017", "/home/khaled/.bashrc", "sudo alias hijack"),
+    ("OCA-017", "/home/alice/.bashrc", "sudo alias hijack"),
     ("OCA-015", "/etc/ld.so.preload", "ld.so.preload rootkit"),
     ("OCA-016", "/etc/udev/rules.d/99-usb.rules", "udev RUN shell"),
     ("OCA-020", "/etc/rc.local", "rc.local command"),
 ]
 
 CLEAN_PATHS = ["/etc/cron.daily/logrotate", "/usr/lib/systemd/system/fstrim.timer",
-               "/var/spool/cron/crontabs/khaled"]
+               "/var/spool/cron/crontabs/alice"]
 
 def run_demo(verbose: bool = True) -> int:
     base = tempfile.mkdtemp(prefix="ocronaudit-demo-")

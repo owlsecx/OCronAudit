@@ -10,6 +10,7 @@ _APP_DIR     = Path.home() / "OCronAudit"
 _CONFIG_FILE = _APP_DIR / "config.json"
 
 _DEFAULT_CONFIG: Dict[str, Any] = {
+    "accept_file":      "",
     "root":             "/",
     "min_severity":     "info",
     "recent_days":      7,

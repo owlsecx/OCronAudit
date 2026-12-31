@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ocronaudit"
-version = "1.0"
+version = "2.0.0"
 description = "Scheduled-task & persistence auditor — live or offline (--root) audit of cron/at/anacron, systemd timers & services, rc.local/init.d, profile.d and shell hooks, udev rules, XDG autostart and the dynamic-linker preload, with a 40+ rule engine, ATT&CK mapping, a timeline and TXT/MD/JSON/CSV/SARIF export"
 readme = "README.md"
 requires-python = ">=3.9"

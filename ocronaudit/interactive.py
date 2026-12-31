@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from .compare import DIFF_FORMATS, compare_reports, read_report, render_diff
+from .accepted import load_accepted
+from .accepted import apply_accepted
 import concurrent.futures as cf
 import csv
 import io
@@ -30,6 +33,16 @@ _LAST: Dict[str, Any] = {"report": None}
 def _current_root() -> str:
     return CONFIG.get("root", "/") or "/"
 
+def _without_accepted(rep: Dict[str, Any]) -> Dict[str, Any]:
+    """Leave out what the list of the settings accepts."""
+    if CONFIG.get("accept_file"):
+        try:
+            rep = apply_accepted(rep, load_accepted(CONFIG["accept_file"]))
+        except (OSError, ValueError) as e:
+            err("Accepted list not used: " + str(e))
+    return dict(rep, min_severity=CONFIG.get("min_severity", "info"))
+
+
 def _run_with_spinner(modules: Optional[List[str]] = None) -> Dict[str, Any]:
     root = _current_root()
     info(f"Auditing {'live system' if os.path.realpath(root) == '/' else 'offline tree ' + root} "
@@ -53,7 +66,7 @@ def _run_with_spinner(modules: Optional[List[str]] = None) -> Dict[str, Any]:
             time.sleep(0.1)
         if not no_color():
             sys.stdout.write("\r" + " " * 78 + "\r")
-        rep = fut.result()
+        rep = _without_accepted(fut.result())
     _LAST["report"] = rep
     return rep
 
@@ -171,6 +184,23 @@ def module_root() -> None:
 
 def module_demo() -> None:
     run_demo(verbose=True)
+
+def module_compare() -> None:
+    print_header("Compare two reports")
+    info("Two JSON reports of OCronAudit; a line that only moved is no difference.")
+    old = ask("Older report")
+    new = ask("Newer report") if old else ""
+    if not new:
+        err("No path entered.")
+        return
+    try:
+        diff = compare_reports(read_report(old), read_report(new))
+    except (OSError, ValueError) as e:
+        err(str(e))
+        return
+    render_diff(diff)
+    offer_save(DIFF_FORMATS["html"](diff), "ocronaudit-comparison.html")
+
 
 def module_settings() -> None:
     while True:

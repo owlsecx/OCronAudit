@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .packages import LOOKS_ONLY, PackageFiles
 import os
 import time
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
@@ -30,6 +31,7 @@ def run_audit(root: str = "/", modules: Optional[List[str]] = None,
     if not os.path.isdir(fs.root):
         rep["errors"].append(f"root directory not found: {fs.root}")
         rep["duration"] = 0.0
+        rep["files_read"] = 0
         rep["summary"] = summarize(rep)
         return rep
     acct = Accounts(fs)
@@ -37,6 +39,7 @@ def run_audit(root: str = "/", modules: Optional[List[str]] = None,
     col.run(modules, progress)
     ctx = Ctx(fs, acct, time.time())
     disabled = disabled_rules or set()
+    packages = PackageFiles(fs, col.entries)
     findings: List[Dict[str, Any]] = []
     seen: Set[Tuple[str, str, str]] = set()
     for e in col.entries:
@@ -53,6 +56,8 @@ def run_audit(root: str = "/", modules: Optional[List[str]] = None,
                 if key in seen:
                     continue
                 seen.add(key)
+                if r["id"] in LOOKS_ONLY and packages.as_delivered(e):
+                    sev, extra = "info", (extra + " Unchanged file of an installed Debian package.").strip()
                 findings.append(make_finding(r, e, ev, sev, extra))
     findings.sort(key=lambda f: (-_SEV_RANK[f["severity"]], f["rule"], f["path"], f["line"]))
     for i, f in enumerate(findings, 1):

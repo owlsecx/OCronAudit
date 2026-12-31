@@ -6,7 +6,7 @@
 # encoded payloads, reverse shells, masquerade and weak-permission persistence,
 # with ATT&CK mapping, a timeline, and TXT/MD/JSON/CSV/SARIF export. Read-only.
 
-__version__ = "1.0"
+__version__ = "2.0.0"
 __author__  = "khaled.s.haddad"
 __website__ = "owlsec.org"
 __license__ = "GPL-3.0"

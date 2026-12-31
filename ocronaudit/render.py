@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .accepted import accepted_text
 from typing import Any, Dict, List, Optional
 
 from .audit import build_timeline, filter_findings
@@ -124,6 +125,7 @@ def render_report(rep: Dict[str, Any], min_sev: str = "info", show_entries: bool
         render_entries(rep)
     render_findings(rep, min_sev, verbose=verbose)
     render_attack_matrix(rep)
+    print(accepted_text(rep), end="")
 
 def list_rules_text() -> str:
     lines = [f"OCronAudit {__version__} — {len(RULES)} rules", ""]
